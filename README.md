@@ -1,69 +1,152 @@
-## WIP
-Video demo:
+# WIP
+
+[![Python](https://img.shields.io/badge/Python-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![Ultralytics YOLO](https://img.shields.io/badge/Ultralytics_YOLO-111F68)](https://www.ultralytics.com/)
+[![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
+[![NumPy](https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white)](https://numpy.org/)
+[![pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
+[![Matplotlib](https://img.shields.io/badge/Matplotlib-11557C)](https://matplotlib.org/)
+[![Kaggle](https://img.shields.io/badge/Kaggle-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/)
+
+## Sumário
+- [Demo](#demo)
+- [Arquitetura](#arquitetura)
+- [Estrutura do Projeto](#estrutura-do-projeto)
+- [Dataset](#dataset)
+- [Modelos](#modelos)
+- [Como Executar](#como-executar)
+- [Referências](#referências)
+
+
+## Demo
 
 https://github.com/user-attachments/assets/a063bc74-9f66-4686-abb4-e586d82c540e
 
-1 - data extraction: https://www.kaggle.com/code/rafaaaf/humminbirds-from-cub200-and-nabirds
+## Arquitetura
+Entrada vídeo -> modelo de detecção (yolo) -> crops -> modelo de cnn -> soft voting -> saída top 2 espécies
 
-2 - testando yolo: Peguei 1 video de passaro e 1 de beija flor. Em ambos foi encontrada a classe "bird" no video. https://pixabay.com/users/zacharycrespin-25816995/
+TO DO: Fazer Data Augmentation nas classes que não tem performance tão alta (ex: Broad-tailed_Hummingbird, principalmente nas fêmeas, Allen e Rufous, já que erram bastante).
 
-3 - preparando os dados, src/data/build_yolo_dataset.py copia os dados de data/raw para data/yolo/images e organiza as bounding boxes em data/yolo/labels. Ocorre o split em train/val/test aqui também.
+## Estrutura do Projeto
+```text
+deteccao-beija-flor-yolo-cnn/
+├── configs/
+├── data/
+│   └── videos/
+├── docs/
+├── notebooks/
+├── runs/
+├── src/
+│   ├── classification/
+│   ├── common/
+│   ├── detection/
+│   ├── explainability/
+│   └── inference/
+├── weights/
+├── .gitignore
+├── README.md
+└── requirements.txt
+```
 
-4 - fine tuning em yolo com ambos datasets, usando os bounding boxes, 100 epochs (criei modelos em weights/ e runs/detect/hummingbird_detector_yolo11s_v1/)...
-https://www.kaggle.com/code/rafaaaf/beija-flor-yolo-fine-tuning2
+## Dataset
 
-5 - cnn
+### cub200
+espécies, número
 
-6 - Voting
+### nabirds
 
-7 - src/inference/ faz o que os notebooks faziam.
+### VB100
 
-8 - https://zenodo.org/records/60375
+## Modelos
 
-9 - yt-dlp para buscar vídeos de beija flor (não deu muito certo)
+### Detector: YOLO11s fine-tuned
 
-10 - soft-voting
+Pesos: `hummingbird_detector_yolo11s_v1.pt`. Avaliação no conjunto de teste (269 imagens, 269 instâncias):
 
-11 - testei os vídeos do VB100 e do Youtube. Salvos em runs/pipeline/kaggle_v1 (https://www.kaggle.com/code/rafaaaf/notebook12a3f1437c). Testei novamente, mas com saída estruturada com csv, runs/pipeline/kaggle_v2 (https://www.kaggle.com/code/rafaaaf/beija-flor-infer-ncia-em-v-deos-com-csv)
+| Métrica | Valor |
+|---|---|
+| Precisão | 0.981 |
+| Recall | 0.970 |
+| mAP50 | 0.988 |
+| mAP50-95 | 0.766 |
 
-USE o parametro project para botar as runs/ na raiz!
-track_id!!!
+### Classificador: EfficientNet-B0
 
-TO DO: testar todos os vídeos (usar o Kaggle) usando alguma métrica. Fazer Data Augmentation nas classes que não tem performance tão alta (ex: Broad-tailed_Hummingbird, principalmente nas fêmeas, Allen e Rufous, já que erram bastante).
+Identifica 10 espécies. Avaliação no conjunto de teste (269 imagens), com o modelo da época 27:
 
-vb100 dataset: baixados: 01 (Allen_Hummingbird), 02, 03 (Black-chinned_Hummingbird), 04 (Black_Skimmer o primeiro), 
+| Métrica | Valor |
+|---|---|
+| Acurácia | 0.710 |
+| F1 macro | 0.728 |
 
+Desempenho por espécie:
 
+| Espécie | Precisão | Recall | F1 | Amostras |
+|---|---|---|---|---|
+| Allen's Hummingbird | 0.857 | 0.692 | 0.766 | 26 |
+| Anna's Hummingbird | 0.800 | 0.762 | 0.780 | 42 |
+| Black-chinned Hummingbird | 0.679 | 0.576 | 0.623 | 33 |
+| Broad-billed Hummingbird | 0.800 | 0.842 | 0.821 | 19 |
+| Broad-tailed Hummingbird | 0.560 | 0.700 | 0.622 | 20 |
+| Calliope Hummingbird | 0.667 | 0.643 | 0.655 | 28 |
+| Costa's Hummingbird | 0.667 | 0.706 | 0.686 | 17 |
+| Green Violetear | 1.000 | 0.889 | 0.941 | 9 |
+| Ruby-throated Hummingbird | 0.630 | 0.690 | 0.659 | 42 |
+| Rufous Hummingbird | 0.694 | 0.758 | 0.725 | 33 |
 
-Comandos para rodar:
+Confusões mais frequentes (real → previsto):
+
+- Allen's → Rufous: 8
+- Calliope → Broad-tailed: 5
+- Anna's → Ruby-throated: 5
+- Ruby-throated → Black-chinned: 4
+- Black-chinned → Ruby-throated: 4
+- Ruby-throated → Broad-tailed: 3
+- Costa's → Anna's: 3
+- Calliope → Ruby-throated: 3
+
+Acurácia por estágio (M: macho adulto, F: fêmea ou imaturo):
+
+| Estágio | Acurácia | Amostras |
+|---|---|---|
+| M | 0.808 | 125 |
+| F | 0.593 | 108 |
+| Sem estágio | 0.722 | 36 |
+
+Confiança média da previsão: 0.903 nos acertos e 0.702 nos erros. Aceitando apenas previsões acima de uma confiança mínima:
+
+| Confiança mínima | Imagens aceitas | Acurácia |
+|---|---|---|
+| ≥ 0.5 | 93.3% | 0.741 |
+| ≥ 0.7 | 74.7% | 0.816 |
+| ≥ 0.9 | 57.2% | 0.890 |
+
+## Como Executar
+1. Instale as dependências:
 ```bash
-# 1. Converte as anotações para o formato YOLO, faz o split e gera data/yolo e data/splits.csv
-python -m src.data.build_yolo_dataset
+pip install -r requirements.txt
+```
 
-# 2. Gera o zip com data/yolo e o detector.yaml para subir no Kaggle
-python -m src.data.make_kaggle_zip
+2. Organize os dados em `data/videos/`
 
-# 3. Fine-tuning do YOLO (eu treinei no Kaggle)
-python -m src.detection.train
+3. Organize os modelos em `weights`
 
-# 4. Gera os recortes das aves para a CNN
-python -m src.data.make_crops
-
-# 5. Treina a CNN de espécies
-python -m src.classification.train
-
-# 6. Avalia a CNN no conjunto de teste
-python -m src.classification.evaluate
-
-# 7. Roda detector + CNN + tracking em um vídeo
-# Parâmetros opcionais, no fim do comando:
+4. Rode o sistema:
+```bash
+# Parâmetros opcionais:
 #   --name NOME         nome da pasta de saída em runs/pipeline/ (padrão: run_name do configs/inference.yaml)
-#   --max-frames N      processa só os primeiros N quadros, bom para teste rápido
+#   --max-frames N      processa só os primeiros N quadros
 #   --no-show           não abre a janela do vídeo
 # Exemplo: python -m src.inference.video data/videos/nome_do_arquivo.mp4 --name hummingbird_pipeline_v1 --max-frames 150
 python -m src.inference.video data/videos/nome_do_arquivo.mp4
 ```
 
+## Referências
+- GE, ZongYuan et al. Exploiting temporal information for DCNN-based fine-grained object classification. In: INTERNATIONAL CONFERENCE ON DIGITAL IMAGE COMPUTING: TECHNIQUES AND APPLICATIONS (DICTA), 2016. Proceedings [...]. 2016. DOI: https://doi.org/10.1109/DICTA.2016.7797039
 
+- VAN HORN, Grant et al. Building a bird recognition app and large scale dataset with citizen scientists: the fine print in fine-grained dataset collection. In: IEEE CONFERENCE ON COMPUTER VISION AND PATTERN RECOGNITION (CVPR), 2015. Proceedings [...]. 2015. p. 595–604. 
+cv-foundation.org
 
-TESTAR IMAGEM erro_nabirds_41eb1fb7c15c48a680b631725c1ff868.png pois é roxo. ver qual a segunda espécie prevista.
+- WAH, Catherine; BRANSON, Steve; WELINDER, Peter; PERONA, Pietro; BELONGIE, Serge. The Caltech-UCSD Birds-200-2011 Dataset. Pasadena: California Institute of Technology, 2011. Technical Report CNS-TR-2011-001.

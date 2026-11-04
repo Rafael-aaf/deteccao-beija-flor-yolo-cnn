@@ -53,11 +53,24 @@ deteccao-beija-flor-yolo-cnn/
 ## Dataset
 
 ### cub200
-espécies, número
+Base com 11.788 imagens de 200 espécies de aves, com caixa delimitadora anotada em cada imagem. Foram usadas 240 imagens de 4 espécies de beija-flor (Anna's, Ruby-throated, Rufous e Green Violetear), 60 de cada.
 
-### nabirds
+### NABirds
+Base com mais de 48 mil imagens de aves norte-americanas, em 555 categorias visuais, com caixas delimitadoras anotadas. Algumas espécies têm categorias separadas para macho e fêmea/imaturo, o que gera o campo de estágio (M e F). Foram usadas 1.572 imagens de beija-flores (Annas, Ruby-throated, Rufous, Black-chinned, Calliope, Allens, Broad-tailed, Broad-billed, Costas).
+
+<img width="890" height="490" alt="Image" src="https://github.com/user-attachments/assets/ea1db56e-d3b9-4a2b-b493-1510634494d3" />
+
+O conjunto final reúne 1.812 imagens de 10 espécies, com uma caixa por imagem, divididas em:
+
+| Divisão | Imagens |
+|---|---|
+| Treino | 1.274 |
+| Validação | 269 |
+| Teste | 269 |
 
 ### VB100
+Base com 1.416 vídeos de 100 espécies de aves norte-americanas. Ela foi usada para testar o pipeline em vídeo (detecção, rastreamento e identificação da espécie). Os testes usaram 80 vídeos de beija-flores das espécies: Rufous, Black-chinned, Calliope, Allens, Costas.
+
 
 ## Modelos
 
@@ -131,7 +144,7 @@ pip install -r requirements.txt
 
 2. Organize os dados em `data/videos/`
 
-3. Organize os modelos em `weights`
+3. Organize os modelos em `weights/`
 
 4. Rode o sistema:
 ```bash

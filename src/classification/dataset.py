@@ -1,3 +1,5 @@
+from typing import Optional
+
 from torchvision import transforms
 from torchvision.datasets import ImageFolder
 
@@ -27,9 +29,10 @@ def train_transform(img_size: int, aug: dict) -> transforms.Compose:
         transforms.Normalize(MEAN, STD),
     ])
 
-
-def build_dataset(split: str, cfg: dict) -> ImageFolder:
-    if split == "train":
+def build_dataset(split: str, cfg: dict, augment: Optional[bool] = None) -> ImageFolder:
+    if augment is None:
+        augment = split == "train"
+    if augment:
         transform = train_transform(cfg["img_size"], cfg["augmentation"])
     else:
         transform = eval_transform(cfg["img_size"])

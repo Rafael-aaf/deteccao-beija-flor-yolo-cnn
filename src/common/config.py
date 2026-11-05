@@ -1,5 +1,6 @@
 """Leitura e validação dos arquivos YAML em configs/."""
 from dataclasses import dataclass
+from typing import Optional
 
 import yaml
 
@@ -16,6 +17,20 @@ def load_yaml(name: str) -> dict:
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
+CLASSIFIER_METHODS = ("ce", "triplet", "triplet_hnm", "arcface")
+
+
+def load_classifier_config(method: Optional[str] = None) -> dict:
+    cfg = load_yaml("classifier")
+    cfg["method"] = method or cfg.get("method", "ce")
+    if cfg["method"] not in CLASSIFIER_METHODS:
+        raise ValueError(f"method deve ser um de {CLASSIFIER_METHODS}, recebido: {cfg['method']}")
+    return cfg
+
+
+def classifier_run_name(cfg: dict) -> str:
+    method = "" if cfg["method"] == "ce" else f"_{cfg['method']}"
+    return f"{cfg['name']}_{cfg['arch']}{method}_{cfg['version']}"
 
 @dataclass(frozen=True)
 class DataConfig:

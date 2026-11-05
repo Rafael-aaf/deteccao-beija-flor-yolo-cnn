@@ -5,13 +5,15 @@ from PIL import Image
 import numpy as np
 
 from src.classification.dataset import eval_transform
-from src.classification.model import build_model
+from src.classification.model import build_classifier
 from src.classification.preprocessing import square_crop
 
 
 def load_classifier(path: Path, device: torch.device):
     ckpt = torch.load(path, map_location=device, weights_only=True)
-    model = build_model(ckpt["arch"], len(ckpt["classes"]), pretrained=False)
+    model = build_classifier(
+        ckpt["arch"], len(ckpt["classes"]), ckpt.get("method", "ce"), ckpt.get("embed_dim", 0), pretrained=False
+    )
     model.load_state_dict(ckpt["state_dict"])
     return model.to(device).eval(), ckpt
 

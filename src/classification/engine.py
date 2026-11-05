@@ -1,8 +1,7 @@
 import torch
 import torch.nn as nn
 
-
-def train_epoch(model, loader, criterion, optimizer, device, freeze_bn):
+def train_epoch(model, loader, objective, optimizer, device, freeze_bn):
     model.train()
     if freeze_bn:
         # o BatchNorm do backbone congelado mantém as estatísticas do ImageNet
@@ -14,12 +13,11 @@ def train_epoch(model, loader, criterion, optimizer, device, freeze_bn):
     for images, targets in loader:
         images, targets = images.to(device), targets.to(device)
         optimizer.zero_grad()
-        logits = model(images)
-        loss = criterion(logits, targets)
+        loss, n_correct = objective(model, images, targets)
         loss.backward()
         optimizer.step()
         total_loss += loss.item() * len(targets)
-        correct += (logits.argmax(dim=1) == targets).sum().item()
+        correct += n_correct
         seen += len(targets)
     return total_loss / seen, correct / seen
 

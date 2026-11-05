@@ -1,3 +1,4 @@
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -13,7 +14,7 @@ from src.classification.dataset import build_dataset
 from src.classification.engine import collect_predictions
 from src.classification.metrics import confusion_matrix, per_class_metrics
 from src.classification.predict import load_classifier
-from src.common.config import load_yaml
+from src.common.config import CLASSIFIER_METHODS, classifier_run_name, load_classifier_config
 from src.common.paths import ROOT, RUNS_DIR, SPLITS_CSV, WEIGHTS_DIR
 
 
@@ -33,9 +34,11 @@ def save_confusion_matrix(cm, classes: list[str], path: Path) -> None:
 
 
 def main() -> None:
-    cfg = load_yaml("classifier")
+    parser = argparse.ArgumentParser(description="Avalia o classificador no conjunto de teste")
+    parser.add_argument("--method", choices=CLASSIFIER_METHODS, help="sobrescreve o method do classifier.yaml")
+    cfg = load_classifier_config(parser.parse_args().method)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    run_name = f"{cfg['name']}_{cfg['arch']}_{cfg['version']}"
+    run_name = classifier_run_name(cfg)
     model, ckpt = load_classifier(WEIGHTS_DIR / f"{run_name}.pt", device)
     classes = ckpt["classes"]
 
@@ -75,12 +78,13 @@ def main() -> None:
         "confidence": confidence,
     })
     results["correct"] = results["true"] == results["pred"]
-    meta = pd.read_csv(SPLITS_CSV)[["stem", "stage"]]
-    meta["stage"] = meta["stage"].fillna("sem_estagio")
-    results = results.merge(meta, on="stem")
+    if SPLITS_CSV.exists():
+        meta = pd.read_csv(SPLITS_CSV)[["stem", "stage"]]
+        meta["stage"] = meta["stage"].fillna("sem_estagio")
+        results = results.merge(meta, on="stem")
+        print("\nAcurácia por estágio (M: macho adulto, F: fêmea ou imaturo):")
+        print(results.groupby("stage")["correct"].agg(acuracia="mean", n="count").round(3))
 
-    print("\nAcurácia por estágio (M: macho adulto, F: fêmea ou imaturo):")
-    print(results.groupby("stage")["correct"].agg(acuracia="mean", n="count").round(3))
 
     print("\nConfiança média da previsão:")
     print(results.groupby("correct")["confidence"].mean().round(3).rename({False: "erros", True: "acertos"}))

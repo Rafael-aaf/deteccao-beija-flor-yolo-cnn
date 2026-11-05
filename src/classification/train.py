@@ -1,3 +1,4 @@
+import argparse
 import csv
 import time
 
@@ -7,10 +8,13 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from src.classification.dataset import build_dataset
+from src.classification.embedding import calibrate
 from src.classification.engine import collect_predictions, train_epoch
+from src.classification.losses import ArcFaceObjective, CrossEntropyObjective, TripletObjective
 from src.classification.metrics import confusion_matrix, per_class_metrics
-from src.classification.model import build_model, set_backbone_trainable, split_parameters
-from src.common.config import load_yaml
+from src.classification.model import build_classifier, set_backbone_trainable, split_parameters
+from src.classification.sampler import PKBatchSampler
+from src.common.config import CLASSIFIER_METHODS, classifier_run_name, load_classifier_config
 from src.common.paths import CROPS_DIR, ROOT, RUNS_DIR, WEIGHTS_DIR
 from src.common.seed import set_seed
 
@@ -20,15 +24,22 @@ def class_weights(targets: list[int], num_classes: int) -> torch.Tensor:
     return torch.tensor(counts.sum() / (num_classes * counts), dtype=torch.float32)
 
 
-def make_loader(dataset, tcfg: dict, shuffle: bool) -> DataLoader:
+def make_loader(dataset, tcfg: dict, shuffle: bool, batch_sampler=None) -> DataLoader:
     workers = tcfg["num_workers"]
-    return DataLoader(
-        dataset,
-        batch_size=tcfg["batch_size"],
-        shuffle=shuffle,
-        num_workers=workers,
-        persistent_workers=workers > 0,
-    )
+    common = {"num_workers": workers, "persistent_workers": workers > 0}
+    if batch_sampler is not None:
+        return DataLoader(dataset, batch_sampler=batch_sampler, **common)
+    return DataLoader(dataset, batch_size=tcfg["batch_size"], shuffle=shuffle, **common)
+
+
+def build_objective(cfg: dict, weights: torch.Tensor):
+    method = cfg["method"]
+    criterion = nn.CrossEntropyLoss(weight=weights)
+    if method == "ce":
+        return CrossEntropyObjective(criterion)
+    if method == "arcface":
+        return ArcFaceObjective(cfg["arcface"]["scale"], cfg["arcface"]["margin"], criterion)
+    return TripletObjective(cfg["triplet"]["margin"], hardest=method == "triplet_hnm")
 
 
 def build_optimizer(model, arch: str, tcfg: dict, backbone_trainable: bool):
@@ -40,7 +51,9 @@ def build_optimizer(model, arch: str, tcfg: dict, backbone_trainable: bool):
 
 
 def main() -> None:
-    cfg = load_yaml("classifier")
+    parser = argparse.ArgumentParser(description="Treina o classificador de espécies")
+    parser.add_argument("--method", choices=CLASSIFIER_METHODS, help="sobrescreve o method do classifier.yaml")
+    cfg = load_classifier_config(parser.parse_args().method)
     tcfg = cfg["train"]
     set_seed(cfg["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -51,16 +64,30 @@ def main() -> None:
             "Rode python -m src.data.make_crops primeiro."
         )
 
+    method = cfg["method"]
     train_set, val_set = build_dataset("train", cfg), build_dataset("val", cfg)
     classes = train_set.classes
-    train_loader = make_loader(train_set, tcfg, shuffle=True)
     val_loader = make_loader(val_set, tcfg, shuffle=False)
-
-    model = build_model(cfg["arch"], len(classes)).to(device)
+    if method.startswith("triplet"):
+        pcfg = cfg["triplet"]
+        sampler = PKBatchSampler(
+            train_set.targets,
+            pcfg["classes_per_batch"],
+            pcfg["samples_per_class"],
+            num_batches=len(train_set) // (pcfg["classes_per_batch"] * pcfg["samples_per_class"]),
+            seed=cfg["seed"],
+        )
+        train_loader = make_loader(train_set, tcfg, shuffle=False, batch_sampler=sampler)
+    else:
+        train_loader = make_loader(train_set, tcfg, shuffle=True)
+    centroid_loader = make_loader(build_dataset("train", cfg, augment=False), tcfg, shuffle=False)
+ 
+    model = build_classifier(cfg["arch"], len(classes), method, cfg["embed_dim"]).to(device)
     weights = class_weights(train_set.targets, len(classes)).to(device)
     criterion = nn.CrossEntropyLoss(weight=weights)
+    objective = build_objective(cfg, weights)
 
-    run_name = f"{cfg['name']}_{cfg['arch']}_{cfg['version']}"
+    run_name = classifier_run_name(cfg)
     checkpoint_path = WEIGHTS_DIR / f"{run_name}.pt"
     history_path = RUNS_DIR / "classify" / run_name / "history.csv"
     WEIGHTS_DIR.mkdir(exist_ok=True)
@@ -91,9 +118,14 @@ def main() -> None:
                 lr = optimizer.param_groups[0]["lr"]
 
                 train_loss, train_acc = train_epoch(
-                    model, train_loader, criterion, optimizer, device, freeze_bn=not backbone_trainable
+                     model, train_loader, objective, optimizer, device, freeze_bn=not backbone_trainable
                 )
-                val_loss, probs, targets = collect_predictions(model, val_loader, device, criterion)
+                if method == "ce":
+                    val_loss, probs, targets = collect_predictions(model, val_loader, device, criterion)
+                else:
+                    val_loss, probs, targets = calibrate(
+                        model, centroid_loader, val_loader, device, recompute_prototypes=method != "arcface"
+                    )
                 preds = probs.argmax(axis=1)
                 val_acc = float((preds == targets).mean())
                 _, _, f1 = per_class_metrics(confusion_matrix(targets, preds, len(classes)))
@@ -107,6 +139,8 @@ def main() -> None:
                     torch.save(
                         {
                             "arch": cfg["arch"],
+                            "method": method,
+                            "embed_dim": cfg["embed_dim"],
                             "classes": classes,
                             "img_size": cfg["img_size"],
                             "crop_margin": cfg["crop"]["margin"],

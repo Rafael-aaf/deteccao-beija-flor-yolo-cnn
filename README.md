@@ -11,6 +11,7 @@
 [![Kaggle](https://img.shields.io/badge/Kaggle-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/)
 
 ## Sumário
+- [Link do Youtube](#link-do-youtube)
 - [Demo](#demo)
 - [Arquitetura](#arquitetura)
 - [Estrutura do Projeto](#estrutura-do-projeto)
@@ -19,6 +20,8 @@
 - [Como Executar](#como-executar)
 - [Referências](#referências)
 
+## Link do Youtube
+[![Assista no YouTube](https://img.youtube.com/vi/b3KJ7y-mbQc/maxresdefault.jpg)](https://youtu.be/b3KJ7y-mbQc)
 
 ## Demo
 

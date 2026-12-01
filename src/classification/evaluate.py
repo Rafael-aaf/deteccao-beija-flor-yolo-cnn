@@ -36,7 +36,10 @@ def save_confusion_matrix(cm, classes: list[str], path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Avalia o classificador no conjunto de teste")
     parser.add_argument("--method", choices=CLASSIFIER_METHODS, help="sobrescreve o method do classifier.yaml")
-    cfg = load_classifier_config(parser.parse_args().method)
+    parser.add_argument("--seed", type=int, help="sobrescreve o seed do classifier.yaml")
+    parser.add_argument("--experiment", help="nome do experimento, usado no run_name")
+    args = parser.parse_args()
+    cfg = load_classifier_config(args.method, args.seed, args.experiment)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     run_name = classifier_run_name(cfg)
     model, ckpt = load_classifier(WEIGHTS_DIR / f"{run_name}.pt", device)

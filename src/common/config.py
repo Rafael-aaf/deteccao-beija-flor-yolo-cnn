@@ -19,17 +19,24 @@ def load_yaml(name: str) -> dict:
 
 CLASSIFIER_METHODS = ("ce", "triplet", "triplet_hnm", "arcface")
 
-
-def load_classifier_config(method: Optional[str] = None) -> dict:
+def load_classifier_config(
+    method: Optional[str] = None, seed: Optional[int] = None, experiment: Optional[str] = None
+) -> dict:
     cfg = load_yaml("classifier")
     cfg["method"] = method or cfg.get("method", "ce")
     if cfg["method"] not in CLASSIFIER_METHODS:
         raise ValueError(f"method deve ser um de {CLASSIFIER_METHODS}, recebido: {cfg['method']}")
+    if seed is not None:
+        cfg["seed"] = seed
+    if experiment:
+        cfg["experiment"] = experiment
     return cfg
 
 
 def classifier_run_name(cfg: dict) -> str:
     method = "" if cfg["method"] == "ce" else f"_{cfg['method']}"
+    if cfg.get("experiment"):
+        return f"{cfg['name']}_{cfg['arch']}{method}_{cfg['experiment']}_seed{cfg['seed']}"
     return f"{cfg['name']}_{cfg['arch']}{method}_{cfg['version']}"
 
 @dataclass(frozen=True)

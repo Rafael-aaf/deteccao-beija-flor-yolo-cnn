@@ -53,7 +53,10 @@ def build_optimizer(model, arch: str, tcfg: dict, backbone_trainable: bool):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Treina o classificador de espécies")
     parser.add_argument("--method", choices=CLASSIFIER_METHODS, help="sobrescreve o method do classifier.yaml")
-    cfg = load_classifier_config(parser.parse_args().method)
+    parser.add_argument("--seed", type=int, help="sobrescreve o seed do classifier.yaml")
+    parser.add_argument("--experiment", help="nome do experimento, usado no run_name")
+    args = parser.parse_args()
+    cfg = load_classifier_config(args.method, args.seed, args.experiment)
     tcfg = cfg["train"]
     set_seed(cfg["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

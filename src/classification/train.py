@@ -5,7 +5,7 @@ import time
 import numpy as np
 import torch
 from torch import nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, WeightedRandomSampler
 
 from src.classification.dataset import build_dataset
 from src.classification.embedding import calibrate
@@ -13,8 +13,8 @@ from src.classification.engine import collect_predictions, train_epoch
 from src.classification.losses import ArcFaceObjective, CrossEntropyObjective, TripletObjective
 from src.classification.metrics import confusion_matrix, per_class_metrics
 from src.classification.model import build_classifier, set_backbone_trainable, split_parameters
-from src.classification.sampler import PKBatchSampler
-from src.common.config import CLASSIFIER_METHODS, classifier_run_name, load_classifier_config
+from src.classification.sampler import PKBatchSampler, stage_weights
+from src.common.config import AUG_TECHNIQUES, CLASSIFIER_METHODS, classifier_run_name, load_classifier_config
 from src.common.paths import CROPS_DIR, ROOT, RUNS_DIR, WEIGHTS_DIR
 from src.common.seed import set_seed
 
@@ -24,11 +24,13 @@ def class_weights(targets: list[int], num_classes: int) -> torch.Tensor:
     return torch.tensor(counts.sum() / (num_classes * counts), dtype=torch.float32)
 
 
-def make_loader(dataset, tcfg: dict, shuffle: bool, batch_sampler=None) -> DataLoader:
+def make_loader(dataset, tcfg: dict, shuffle: bool, batch_sampler=None, sampler=None) -> DataLoader:
     workers = tcfg["num_workers"]
     common = {"num_workers": workers, "persistent_workers": workers > 0}
     if batch_sampler is not None:
         return DataLoader(dataset, batch_sampler=batch_sampler, **common)
+    if sampler is not None:
+        return DataLoader(dataset, batch_size=tcfg["batch_size"], sampler=sampler, **common)
     return DataLoader(dataset, batch_size=tcfg["batch_size"], shuffle=shuffle, **common)
 
 
@@ -55,8 +57,9 @@ def main() -> None:
     parser.add_argument("--method", choices=CLASSIFIER_METHODS, help="sobrescreve o method do classifier.yaml")
     parser.add_argument("--seed", type=int, help="sobrescreve o seed do classifier.yaml")
     parser.add_argument("--experiment", help="nome do experimento, usado no run_name")
+    parser.add_argument("--aug", nargs="+", choices=AUG_TECHNIQUES, help="técnicas de augmentation a ligar")
     args = parser.parse_args()
-    cfg = load_classifier_config(args.method, args.seed, args.experiment)
+    cfg = load_classifier_config(args.method, args.seed, args.experiment, args.aug)
     tcfg = cfg["train"]
     set_seed(cfg["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -81,6 +84,12 @@ def main() -> None:
             seed=cfg["seed"],
         )
         train_loader = make_loader(train_set, tcfg, shuffle=False, batch_sampler=sampler)
+    elif "oversample" in cfg.get("aug", []):
+        ocfg = cfg["oversample"]
+        sample_weights = stage_weights(train_set.samples, ocfg["stage"], ocfg["factor"])
+        generator = torch.Generator().manual_seed(cfg["seed"])
+        sampler = WeightedRandomSampler(sample_weights, num_samples=len(sample_weights), replacement=True, generator=generator)
+        train_loader = make_loader(train_set, tcfg, shuffle=False, sampler=sampler)
     else:
         train_loader = make_loader(train_set, tcfg, shuffle=True)
     centroid_loader = make_loader(build_dataset("train", cfg, augment=False), tcfg, shuffle=False)

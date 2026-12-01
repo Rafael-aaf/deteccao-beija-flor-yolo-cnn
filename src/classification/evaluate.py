@@ -14,7 +14,7 @@ from src.classification.dataset import build_dataset
 from src.classification.engine import collect_predictions
 from src.classification.metrics import confusion_matrix, per_class_metrics
 from src.classification.predict import load_classifier
-from src.common.config import CLASSIFIER_METHODS, classifier_run_name, load_classifier_config
+from src.common.config import AUG_TECHNIQUES, CLASSIFIER_METHODS, classifier_run_name, load_classifier_config
 from src.common.paths import ROOT, RUNS_DIR, SPLITS_CSV, WEIGHTS_DIR
 
 
@@ -38,8 +38,9 @@ def main() -> None:
     parser.add_argument("--method", choices=CLASSIFIER_METHODS, help="sobrescreve o method do classifier.yaml")
     parser.add_argument("--seed", type=int, help="sobrescreve o seed do classifier.yaml")
     parser.add_argument("--experiment", help="nome do experimento, usado no run_name")
+    parser.add_argument("--aug", nargs="+", choices=AUG_TECHNIQUES, help="técnicas de augmentation a ligar")
     args = parser.parse_args()
-    cfg = load_classifier_config(args.method, args.seed, args.experiment)
+    cfg = load_classifier_config(args.method, args.seed, args.experiment, args.aug)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     run_name = classifier_run_name(cfg)
     model, ckpt = load_classifier(WEIGHTS_DIR / f"{run_name}.pt", device)

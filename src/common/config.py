@@ -18,9 +18,13 @@ def load_yaml(name: str) -> dict:
         return yaml.safe_load(f)
 
 CLASSIFIER_METHODS = ("ce", "triplet", "triplet_hnm", "arcface")
+AUG_TECHNIQUES = ("blur", "cutout", "oversample")
 
 def load_classifier_config(
-    method: Optional[str] = None, seed: Optional[int] = None, experiment: Optional[str] = None
+    method: Optional[str] = None,
+    seed: Optional[int] = None,
+    experiment: Optional[str] = None,
+    aug: Optional[list[str]] = None,
 ) -> dict:
     cfg = load_yaml("classifier")
     cfg["method"] = method or cfg.get("method", "ce")
@@ -28,6 +32,9 @@ def load_classifier_config(
         raise ValueError(f"method deve ser um de {CLASSIFIER_METHODS}, recebido: {cfg['method']}")
     if seed is not None:
         cfg["seed"] = seed
+    if aug:
+        cfg["aug"] = list(aug)
+        experiment = experiment or "dataaug_" + "_".join(aug)
     if experiment:
         cfg["experiment"] = experiment
     return cfg

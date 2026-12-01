@@ -27,6 +27,6 @@ class PKBatchSampler(Sampler):
                 batch.extend(self.rng.choice(pool, self.samples_per_class, replace=len(pool) < self.samples_per_class).tolist())
             yield batch
 
-    def stage_weights(samples: list[tuple[str, int]], stage: str, factor: float) -> list[float]:
-        stages = pd.read_csv(SPLITS_CSV).set_index("stem")["stage"]
-        return [factor if stages.get(Path(path).stem) == stage else 1.0 for path, _ in samples]
+def stage_weights(samples: list[tuple[str, int]], stage: str, factor: float) -> list[float]:
+    stages = pd.read_csv(SPLITS_CSV).set_index("stem")["stage"]
+    return [factor if stages.get(Path(path).stem) == stage else 1.0 for path, _ in samples]

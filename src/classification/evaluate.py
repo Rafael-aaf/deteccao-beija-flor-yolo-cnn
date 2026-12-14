@@ -18,7 +18,7 @@ from src.common.config import AUG_TECHNIQUES, CLASSIFIER_METHODS, classifier_run
 from src.common.paths import ROOT, RUNS_DIR, SPLITS_CSV, WEIGHTS_DIR
 
 
-def save_confusion_matrix(cm, classes: list[str], path: Path) -> None:
+def save_confusion_matrix(cm, classes: list[str], path: Path, label: str) -> None:
     norm = cm / cm.sum(axis=1, keepdims=True)
     fig, ax = plt.subplots(figsize=(9, 8))
     ax.imshow(norm, cmap="Blues", vmin=0, vmax=1)
@@ -27,7 +27,7 @@ def save_confusion_matrix(cm, classes: list[str], path: Path) -> None:
     for i in range(len(classes)):
         for j in range(len(classes)):
             ax.text(j, i, cm[i, j], ha="center", va="center", color="white" if norm[i, j] > 0.5 else "black")
-    ax.set(xlabel="previsto", ylabel="real", title="Matriz de confusão (teste)")
+    ax.set(xlabel="previsto", ylabel="real", title=f"Matriz de confusão ({label.lower()})")
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -39,14 +39,18 @@ def main() -> None:
     parser.add_argument("--seed", type=int, help="sobrescreve o seed do classifier.yaml")
     parser.add_argument("--experiment", help="nome do experimento, usado no run_name")
     parser.add_argument("--aug", nargs="+", choices=AUG_TECHNIQUES, help="técnicas de augmentation a ligar")
+    parser.add_argument("--fold", type=int, help="avalia o modelo do fold N da validação cruzada")
+    parser.add_argument("--test", action="store_true", help="com --fold, avalia no teste em vez do fold de fora")
     args = parser.parse_args()
-    cfg = load_classifier_config(args.method, args.seed, args.experiment, args.aug)
+    cfg = load_classifier_config(args.method, args.seed, args.experiment, args.aug, args.fold)
+    split = "heldout" if args.fold is not None and not args.test else "test"
+    label, tag = ("Fold", "fold") if split == "heldout" else ("Teste", "test")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     run_name = classifier_run_name(cfg)
     model, ckpt = load_classifier(WEIGHTS_DIR / f"{run_name}.pt", device)
     classes = ckpt["classes"]
 
-    dataset = build_dataset("test", cfg)
+    dataset = build_dataset(split, cfg)
     if dataset.classes != classes:
         raise ValueError("As classes do conjunto de teste diferem das do modelo")
     loader = DataLoader(dataset, batch_size=cfg["train"]["batch_size"], shuffle=False)
@@ -57,7 +61,7 @@ def main() -> None:
     cm = confusion_matrix(targets, preds, len(classes))
     precision, recall, f1 = per_class_metrics(cm)
     print(
-        f"Teste: {len(targets)} imagens | acurácia {(preds == targets).mean():.3f} | "
+        f"{label}: {len(targets)} imagens | acurácia {(preds == targets).mean():.3f} | "
         f"F1 macro {f1.mean():.3f} | modelo da época {ckpt['epoch']}\n"
     )
 
@@ -103,8 +107,8 @@ def main() -> None:
 
     out_dir = RUNS_DIR / "classify" / run_name
     out_dir.mkdir(parents=True, exist_ok=True)
-    results.to_csv(out_dir / "test_predictions.csv", index=False)
-    save_confusion_matrix(cm, classes, out_dir / "confusion_matrix_test.png")
+    results.to_csv(out_dir / f"{tag}_predictions.csv", index=False)
+    save_confusion_matrix(cm, classes, out_dir / f"confusion_matrix_{tag}.png", label)
     print(f"\nSalvos em {out_dir.relative_to(ROOT).as_posix()}")
 
 

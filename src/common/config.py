@@ -25,6 +25,7 @@ def load_classifier_config(
     seed: Optional[int] = None,
     experiment: Optional[str] = None,
     aug: Optional[list[str]] = None,
+    fold: Optional[int] = None,
 ) -> dict:
     cfg = load_yaml("classifier")
     cfg["method"] = method or cfg.get("method", "ce")
@@ -35,6 +36,12 @@ def load_classifier_config(
     if aug:
         cfg["aug"] = list(aug)
         experiment = experiment or "dataaug_" + "_".join(aug)
+    if fold is not None:
+        folds = load_data_config().cv_folds
+        if not 0 <= fold < folds:
+            raise ValueError(f"fold deve estar entre 0 e {folds - 1}, recebido: {fold}")
+        cfg["fold"] = fold
+        experiment = experiment or "cv"
     if experiment:
         cfg["experiment"] = experiment
     return cfg
@@ -43,8 +50,10 @@ def load_classifier_config(
 def classifier_run_name(cfg: dict) -> str:
     method = "" if cfg["method"] == "ce" else f"_{cfg['method']}"
     if cfg.get("experiment"):
-        return f"{cfg['name']}_{cfg['arch']}{method}_{cfg['experiment']}_seed{cfg['seed']}"
-    return f"{cfg['name']}_{cfg['arch']}{method}_{cfg['version']}"
+        run_name = f"{cfg['name']}_{cfg['arch']}{method}_{cfg['experiment']}_seed{cfg['seed']}"
+    else:
+        run_name = f"{cfg['name']}_{cfg['arch']}{method}_{cfg['version']}"
+    return run_name if cfg.get("fold") is None else f"{run_name}_fold{cfg['fold']}"
 
 @dataclass(frozen=True)
 class DataConfig:
@@ -53,6 +62,8 @@ class DataConfig:
     img_exts: frozenset[str]
     split_ratios: dict[str, float]
     species_aliases: dict[str, str]
+    cv_folds: int
+    cv_select_frac: float
 
 
 def load_data_config() -> DataConfig:
@@ -65,6 +76,9 @@ def load_data_config() -> DataConfig:
         raise ValueError("Todas as proporções de split_ratios devem ser maiores que 0")
     if abs(sum(ratios.values()) - 1.0) > 1e-6:
         raise ValueError(f"split_ratios deve somar 1.0, soma atual: {sum(ratios.values())}")
+    cv = raw["cv"]
+    if int(cv["folds"]) < 2 or not 0 < float(cv["select_frac"]) < 1:
+        raise ValueError("cv.folds deve ser >= 2 e cv.select_frac deve estar entre 0 e 1")
 
     return DataConfig(
         seed=int(raw["seed"]),
@@ -72,4 +86,6 @@ def load_data_config() -> DataConfig:
         img_exts=frozenset(ext.lower() for ext in raw["img_exts"]),
         split_ratios=ratios,
         species_aliases=dict(raw.get("species_aliases") or {}),
+        cv_folds=int(cv["folds"]),
+        cv_select_frac=float(cv["select_frac"]),
     )

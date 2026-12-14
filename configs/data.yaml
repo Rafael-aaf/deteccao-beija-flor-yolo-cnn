@@ -11,6 +11,10 @@ split_ratios:
   val: 0.15
   test: 0.15
 
+cv:
+  folds: 5
+  select_frac: 0.1
+
 # O CUB escreve "Anna", o NABirds escreve "Annas": unifica para a mesma espécie
 species_aliases:
   Anna_Hummingbird: Annas_Hummingbird

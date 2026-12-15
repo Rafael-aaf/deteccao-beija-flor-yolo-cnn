@@ -58,8 +58,9 @@ def main() -> None:
     parser.add_argument("--seed", type=int, help="sobrescreve o seed do classifier.yaml")
     parser.add_argument("--experiment", help="nome do experimento, usado no run_name")
     parser.add_argument("--aug", nargs="+", choices=AUG_TECHNIQUES, help="técnicas de augmentation a ligar")
+    parser.add_argument("--fold", type=int, help="treina o fold N da validação cruzada")
     args = parser.parse_args()
-    cfg = load_classifier_config(args.method, args.seed, args.experiment, args.aug)
+    cfg = load_classifier_config(args.method, args.seed, args.experiment, args.aug, args.fold)
     tcfg = cfg["train"]
     set_seed(cfg["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
